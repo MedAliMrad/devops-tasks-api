@@ -1,8 +1,15 @@
 import json
 import logging
+import os
 import time
 
 from fastapi import FastAPI, HTTPException, Request, Response
+from opentelemetry import trace
+from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
+from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
+from opentelemetry.sdk.resources import Resource
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import BatchSpanProcessor
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 from pydantic import BaseModel, Field
 
@@ -52,15 +59,23 @@ async def observe(request: Request, call_next):
     path = route.path if route else "unmatched"
     REQUESTS.labels(request.method, path, response.status_code).inc()
     LATENCY.labels(request.method, path).observe(duration)
+    ctx = trace.get_current_span().get_span_context()
     logger.info("request", extra={"fields": {
         "method": request.method,
         "path": request.url.path,
         "status": response.status_code,
         "duration_ms": round(duration * 1000, 2),
+        "trace_id": format(ctx.trace_id, "032x") if ctx.is_valid else None,
     }})
     return response
 
-
+# ---- Tracing (enabled when OTEL_EXPORTER_OTLP_ENDPOINT is set) ----
+OTLP_ENDPOINT = os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT")
+if OTLP_ENDPOINT:
+    provider = TracerProvider(resource=Resource.create({"service.name": "tasks-api"}))
+    provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter(endpoint=f"{OTLP_ENDPOINT}/v1/traces")))
+    trace.set_tracer_provider(provider)
+    FastAPIInstrumentor.instrument_app(app, excluded_urls="health,metrics")
 class TaskIn(BaseModel):
     title: str = Field(min_length=1, max_length=200)
 
@@ -88,9 +103,10 @@ def list_tasks():
 @app.post("/tasks", status_code=201)
 def create_task(body: TaskIn):
     global next_id
-    task = {"id": next_id, "title": body.title.strip(), "done": False}
-    tasks[next_id] = task
-    next_id += 1
+    with trace.get_tracer("tasks-api").start_as_current_span("store-task"):
+        task = {"id": next_id, "title": body.title.strip(), "done": False}
+        tasks[next_id] = task
+        next_id += 1
     logger.info("task created", extra={"fields": {"task_id": task["id"]}})
     return task
 
