@@ -54,3 +54,10 @@ def test_unknown_task_returns_404():
     assert client.get("/tasks/999").status_code == 404
     assert client.put("/tasks/999", json={"done": True}).status_code == 404
     assert client.delete("/tasks/999").status_code == 404
+
+
+def test_metrics_endpoint():
+    client.get("/health")
+    r = client.get("/metrics")
+    assert r.status_code == 200
+    assert "http_requests_total" in r.text
