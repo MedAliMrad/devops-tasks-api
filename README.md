@@ -13,19 +13,19 @@ Client -> FastAPI (:8000) --/metrics--> Prometheus (:9090) -> Grafana (:3001)
 GitHub Actions: test -> SAST (Semgrep) -> image scan (Trivy) -> publish (Docker Hub) -> deploy to kind -> DAST (ZAP)
 ```
 
-## CI/CD, Runtime & Observability Architecture
+## Architecture
 
 ```mermaid
 flowchart TB
     %% CI/CD Pipeline
     subgraph CICD["CI/CD & DevSecOps Pipeline (GitHub Actions)"]
         direction LR
-        T[Tests] --> SAST["SAST<br/>Semgrep"]
-        SAST --> BLD["Docker<br/>Build"]
-        BLD --> IMG["Image Scan<br/>Trivy"]
-        IMG --> PUB["Publish<br/>Docker Hub"]
-        PUB --> DEP["Deploy to<br/>kind"]
-        DEP --> DAST["DAST<br/>OWASP ZAP"]
+        T[Tests] --> SAST[SAST<br/>Semgrep]
+        SAST --> BLD[Docker<br/>Build]
+        BLD --> IMG[Image Scan<br/>Trivy]
+        IMG --> PUB[Publish<br/>Docker Hub]
+        PUB --> DEP[Deploy to<br/>kind]
+        DEP --> DAST[DAST<br/>OWASP ZAP]
     end
 
     %% Runtime Stack
@@ -48,8 +48,6 @@ flowchart TB
     PROM -- "GET /metrics (pull)" --> API
     GRAF -- "PromQL queries (pull)" --> PROM
     API -- "OTLP traces (push)" --> JAEG
-```
-
 
 ## API
 
