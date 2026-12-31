@@ -13,8 +13,6 @@ Client -> FastAPI (:8000) --/metrics--> Prometheus (:9090) -> Grafana (:3001)
 GitHub Actions: test -> SAST (Semgrep) -> image scan (Trivy) -> publish (Docker Hub) -> deploy to kind -> DAST (ZAP)
 ```
 
-## Architecture
-
 ```mermaid
 flowchart TB
     %% CI/CD Pipeline
