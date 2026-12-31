@@ -46,7 +46,7 @@ flowchart TB
     PROM -- "GET /metrics (pull)" --> API
     GRAF -- "PromQL queries (pull)" --> PROM
     API -- "OTLP traces (push)" --> JAEG
-    
+    ```
 ## API
 
 | Method | Path | Description |
